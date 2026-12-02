@@ -1,0 +1,4 @@
+# Runtime: no third-party dependencies.
+# Development / packaging:
+PyInstaller>=6.12,<7
+Pillow>=10,<12
