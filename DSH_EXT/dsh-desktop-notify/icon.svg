@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" width="32" height="32" role="img" aria-label="Desktop notifications">
+  <rect x="1" y="1" width="30" height="30" rx="8" fill="#4D6BFE" />
+  <path d="M16 6.5a1.6 1.6 0 0 1 1.6 1.6v.9a6.4 6.4 0 0 1 4.8 6.2v3.4l1.3 2a1.1 1.1 0 0 1-.95 1.7H9.25a1.1 1.1 0 0 1-.95-1.7l1.3-2v-3.4a6.4 6.4 0 0 1 4.8-6.2v-.9A1.6 1.6 0 0 1 16 6.5Z" fill="#fff" />
+  <path d="M13.4 23.4h5.2a2.6 2.6 0 0 1-5.2 0Z" fill="#fff" opacity=".82" />
+</svg>

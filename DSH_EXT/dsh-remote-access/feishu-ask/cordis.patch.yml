@@ -1,0 +1,7 @@
+- insert:
+    - id: feishu-ask
+      name: '@local/dsh-feishu-ask'
+      config:
+        defaultTimeoutSeconds: 900
+        defaultAllowText: true
+        source: DSH

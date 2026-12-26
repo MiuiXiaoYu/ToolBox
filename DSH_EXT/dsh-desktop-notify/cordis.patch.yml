@@ -1,0 +1,30 @@
+# Windows native toast notifications for the Harness Desktop window.
+#
+# Every key below is optional; the row schema in index.js supplies the default
+# when a key is absent. The volatile keys — enabled, the five notify* switches,
+# notifySubagents, onlyWhenUnfocused, notifyFocusedOthers, jumpOnClick, and
+# dedupeWindowMs — are also editable from the bundle's configuration page on the
+# Plugins page; appId, powershellPath, logPath, testOnActivate, and the text
+# budgets are configured only here.
+- insert:
+    - id: desktop-notify
+      name: '@local/dsh-desktop-notify'
+      config:
+        enabled: true
+        appId: com.deepseek.dsh
+        notifyTurnComplete: true
+        notifyTurnFailure: true
+        notifyTurnIncomplete: true
+        notifyApproval: true
+        notifyQuestions: true
+        notifySubagents: false
+        onlyWhenUnfocused: true
+        notifyFocusedOthers: false
+        jumpOnClick: true
+        dedupeWindowMs: 3000
+        # Off by default so the package carries no machine-specific path: this row
+        # ships in the tarball and must install anywhere. Set an absolute path to
+        # record one line per attempt (`SHOWN` / `SKIP:focused` / `SKIP:current-task`
+        # / `DROP` / failure), e.g. 'C:\Users\<you>\.dsh\desktop-notify-trace.log'.
+        logPath: ''
+        testOnActivate: false

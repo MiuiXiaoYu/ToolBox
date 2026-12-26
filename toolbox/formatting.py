@@ -98,6 +98,17 @@ def detect_excel_source(payload: ClipboardPayload) -> str | None:
     return None
 
 
+def detect_feishu_bitable_source(payload: ClipboardPayload) -> str | None:
+    """Detect a Feishu/Lark Bitable copy by its dedicated HTML marker."""
+
+    lowered_html = payload.html.casefold()
+    if lowered_html and (
+        "byte-bitable" in lowered_html or "data-byte-bitable" in lowered_html
+    ):
+        return "飞书多维表"
+    return None
+
+
 def is_excel_payload(payload: ClipboardPayload) -> bool:
     return detect_excel_source(payload) is not None
 
@@ -398,6 +409,36 @@ def format_payload(
         return format_cells(payload.text, delimiter_key)
 
     raise NoConvertibleTextError("剪贴板中没有可转换的单元格文本")
+
+
+def format_feishu_payload(payload: ClipboardPayload) -> FormatResult:
+    """Format a Feishu Bitable copy for pasting into Excel.
+
+    Feishu puts literal tabs and newlines in the copied cell text.  Excel's
+    HTML paste path collapses those characters, so the clipboard is rewritten
+    as tab-separated plain text.  Excel then splits tabs into columns and
+    newlines into rows instead of placing everything in one cell.
+    """
+
+    source = normalize_newlines(payload.text).lstrip("\ufeff")
+    if source.strip():
+        values: list[tuple[str, ...]] = []
+        for line in source.rstrip("\n").split("\n"):
+            # Feishu joins separate Bitable cells with an empty line.  Keeping
+            # that line creates an unwanted blank Excel row (rendered with two
+            # tab stops), so drop separator-only rows.
+            if not line.strip():
+                continue
+            values.append(tuple(line.split("\t")))
+        return render_table(values, "tab")
+
+    # Some Bitable/rich-text copies only expose HTML.  The table parser keeps
+    # the literal newlines inside each cell.
+    rows = parse_html_table(payload.html)
+    if rows:
+        return render_table(rows, "tab")
+
+    raise NoConvertibleTextError("飞书多维表剪贴板中没有可转换的文本")
 
 
 def preview_rows(

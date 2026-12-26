@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Desktop notifications",
+    "description": "Shows a Windows toast when a turn finishes, when an approval or question waits for you, or when a turn fails — only while the Harness window is not focused, with each reminder switchable on the bundle's page."
+  }
+}

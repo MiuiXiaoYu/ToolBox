@@ -17,7 +17,9 @@ from .formatting import (
     FormatResult,
     NoConvertibleTextError,
     detect_excel_source,
+    detect_feishu_bitable_source,
     format_cells,
+    format_feishu_payload,
     format_payload,
     render_table,
 )
@@ -501,11 +503,13 @@ class ToolBoxApp:
         self._mono_font = "Consolas"
         self._poll_job: str | None = None
         self._notice_job: str | None = None
+        self._convert_job: str | None = None
         self._closing = False
         self._converted_count = 0
         self._last_result: FormatResult | None = None
         self._last_values: tuple[tuple[str, ...], ...] = ()
         self._last_was_sample = True
+        self._last_is_feishu = False
         self._preview_columns = 3
         self._tab_stop_width = 0
         self._sample_result = format_cells(SAMPLE_TSV)
@@ -520,14 +524,14 @@ class ToolBoxApp:
         self._build_compact_main()
         self._apply_settings()
         self._show_sample()
-        self._log("等待复制 Excel 单元格…", kind="idle")
+        self._log("等待复制 Excel 或飞书单元格…", kind="idle")
 
         self.root.protocol("WM_DELETE_WINDOW", self.close)
         self.root.bind("<F1>", lambda _event: self._show_help())
         self.root.bind("<Control-q>", lambda _event: self.close())
         self._poll_job = self.root.after(350, self._poll_clipboard)
         if self.settings.enabled:
-            self.root.after(650, self._convert_current_on_start)
+            self._convert_job = self.root.after(650, self._convert_current_on_start)
 
     # -- window / fonts -----------------------------------------------------
 
@@ -763,7 +767,7 @@ class ToolBoxApp:
         header.grid_columnconfigure(0, weight=1)
         tk.Label(
             header,
-            text="效率工具  /  EXCEL",
+            text="效率工具  /  EXCEL · 飞书",
             bg=BG,
             fg=FAINT,
             font=self._font(8, "bold"),
@@ -794,17 +798,28 @@ class ToolBoxApp:
         hero = tk.Frame(content, bg=BG)
         hero.grid(row=1, column=0, sticky="ew", padx=28, pady=(13, 0))
         hero.grid_columnconfigure(0, weight=1)
+        title_row = tk.Frame(hero, bg=BG)
+        title_row.grid(row=0, column=0, sticky="w")
         tk.Label(
-            hero,
+            title_row,
             text="Excel 复制格式化",
             bg=BG,
             fg=TEXT,
             font=self._font(22, "bold"),
             anchor="w",
-        ).grid(row=0, column=0, sticky="w")
+        ).pack(side="left")
+        tk.Label(
+            title_row,
+            text="支持飞书多维表",
+            bg=ACCENT_SOFT,
+            fg=ACCENT_DARK,
+            font=self._font(7, "bold"),
+            padx=8,
+            pady=3,
+        ).pack(side="left", padx=(10, 0), pady=(5, 0))
         tk.Label(
             hero,
-            text="复制 Excel 单元格后，自动变成纯文本。粘贴到飞书、微信，不再变成图片。",
+            text="复制 Excel 或飞书多维表后，自动整理为纯文本；粘贴到聊天或 Excel。",
             bg=BG,
             fg=MUTED,
             font=self._font(9),
@@ -878,7 +893,7 @@ class ToolBoxApp:
         steps = tk.Frame(card.body, bg=CARD)
         steps.grid(row=2, column=0, columnspan=2, sticky="ew")
         for index, (number, text) in enumerate(
-            (("1", "在 Excel 中复制区域"), ("2", "自动转为纯文本"), ("3", "到飞书 / 微信按 Ctrl+V"))
+            (("1", "复制 Excel / 飞书表格"), ("2", "自动转为纯文本"), ("3", "粘贴到聊天或 Excel"))
         ):
             step = tk.Frame(steps, bg=CARD)
             step.pack(side="left")
@@ -996,7 +1011,7 @@ class ToolBoxApp:
         dot.create_oval(1, 1, 6, 6, fill="#21A366", outline="#21A366")
         tk.Label(
             header,
-            text="Excel 单元格",
+            text="表格单元格",
             bg=CARD,
             fg=TEXT_SOFT,
             font=self._font(8, "bold"),
@@ -1128,7 +1143,7 @@ class ToolBoxApp:
 
         self.notice_label = tk.Label(
             row,
-            text="等待复制 Excel 单元格…",
+            text="等待复制 Excel 或飞书单元格…",
             bg=BG,
             fg=FAINT,
             font=self._font(8),
@@ -1221,7 +1236,7 @@ class ToolBoxApp:
 
         tk.Label(
             card.body,
-            text="复制 Excel 单元格，自动转为纯文本后粘贴。",
+            text="复制 Excel 或飞书多维表，自动转为纯文本后粘贴。",
             bg=CARD,
             fg=MUTED,
             font=self._font(8),
@@ -1308,7 +1323,7 @@ class ToolBoxApp:
         self.simple_convert_button.grid(row=0, column=0, sticky="w")
         self.simple_notice_label = tk.Label(
             actions,
-            text="等待复制 Excel 单元格…",
+            text="等待复制 Excel 或飞书单元格…",
             bg=CARD,
             fg=FAINT,
             font=self._font(7),
@@ -1417,7 +1432,7 @@ class ToolBoxApp:
         )
         self.toggle_hint.configure(
             text=(
-                "正在监听剪贴板，复制 Excel 区域即可"
+                "正在监听剪贴板，复制 Excel / 飞书内容即可"
                 if enabled
                 else "勾选后开始监听剪贴板，数据只在本机处理"
             )
@@ -1428,7 +1443,7 @@ class ToolBoxApp:
         )
         self.simple_hint.configure(
             text=(
-                "监听剪贴板，复制 Excel 即可"
+                "复制 Excel / 飞书内容即可"
                 if enabled
                 else "勾选后开始监听剪贴板"
             )
@@ -1442,8 +1457,13 @@ class ToolBoxApp:
         self._save_settings()
         self._update_listener_ui()
         if value:
-            self._log("自动格式化已开启，请在 Excel 中复制区域", kind="success")
-            self.root.after(120, self._convert_current_silent)
+            self._log("自动格式化已开启，请复制 Excel 或飞书多维表单元格", kind="success")
+            if self._convert_job:
+                try:
+                    self.root.after_cancel(self._convert_job)
+                except tk.TclError:
+                    pass
+            self._convert_job = self.root.after(120, self._convert_current_silent)
         else:
             self._log("已暂停自动格式化", kind="idle")
 
@@ -1455,6 +1475,12 @@ class ToolBoxApp:
         self.settings.delimiter = value
         self._save_settings()
         if self._last_values:
+            if self._last_is_feishu:
+                self._log(
+                    "飞书多维表固定使用制表符，分隔方式只影响 Excel 来源",
+                    kind="idle",
+                )
+                return
             result = render_table(self._last_values, value)
             self._last_result = result
             self._render_result(result, sample=self._last_was_sample)
@@ -1470,6 +1496,7 @@ class ToolBoxApp:
         self._sample_result = result
         self._last_values = ()
         self._last_was_sample = True
+        self._last_is_feishu = False
         self._render_result(result, sample=True)
 
     def _render_result(self, result: FormatResult, *, sample: bool) -> None:
@@ -1518,7 +1545,7 @@ class ToolBoxApp:
         if columns == 0:
             tk.Label(
                 self.table_host,
-                text="在 Excel 中复制区域后，这里会显示内容",
+                text="复制 Excel 或飞书多维表后，这里会显示内容",
                 bg="#F8FAFC",
                 fg=FAINT,
                 font=self._font(8),
@@ -1609,7 +1636,10 @@ class ToolBoxApp:
             return
         try:
             payload = self.service.poll()
-            if payload and detect_excel_source(payload):
+            if payload and (
+                detect_excel_source(payload)
+                or detect_feishu_bitable_source(payload)
+            ):
                 if self.settings.enabled:
                     self._handle_payload(payload, automatic=True)
         except Exception as error:  # keep the monitor alive no matter what
@@ -1619,16 +1649,30 @@ class ToolBoxApp:
                 self._poll_job = self.root.after(self.POLL_INTERVAL_MS, self._poll_clipboard)
 
     def _handle_payload(self, payload: ClipboardPayload, *, automatic: bool) -> bool:
-        source = detect_excel_source(payload)
-        if source is None:
+        excel_source = detect_excel_source(payload)
+        feishu_source = detect_feishu_bitable_source(payload)
+        is_feishu = excel_source is None and feishu_source is not None
+        if excel_source is None and feishu_source is None:
             if not automatic:
-                self._log("当前剪贴板不是 Excel 表格，请先在 Excel 中复制单元格", kind="warn")
+                self._log(
+                    "当前剪贴板不是 Excel 表格或飞书多维表，请先复制单元格",
+                    kind="warn",
+                )
             return False
 
         try:
-            result = format_payload(payload, self.settings.delimiter)
+            if is_feishu:
+                result = format_feishu_payload(payload)
+            else:
+                result = format_payload(payload, self.settings.delimiter)
         except NoConvertibleTextError:
-            self._log("检测到 Excel 内容，但没有可读取的文本（可能复制成了图片）", kind="warn")
+            if is_feishu:
+                self._log("检测到飞书多维表内容，但没有可读取的文本", kind="warn")
+            else:
+                self._log(
+                    "检测到 Excel 内容，但没有可读取的文本（可能复制成了图片）",
+                    kind="warn",
+                )
             return False
 
         try:
@@ -1641,20 +1685,27 @@ class ToolBoxApp:
         self._last_result = result
         self._last_values = result.values
         self._last_was_sample = False
+        self._last_is_feishu = is_feishu
         self._render_result(result, sample=False)
         now = datetime.now().strftime("%H:%M")
+        source_label = "飞书多维表" if is_feishu else "Excel"
         self.counter_label.configure(
             text=f"已转换 {self._converted_count} 次  ·  v{APP_VERSION}"
         )
         self._log(
-            f"{now} 已转换 {result.size_label}，剪贴板已替换为纯文本",
+            f"{now} 已转换 {source_label}：{result.size_label}，剪贴板已替换为纯文本",
             kind="success",
         )
         self.toast.show(
             "转换完成",
             f"已转为纯文本 · {result.size_label}",
         )
-        if automatic:
+        if is_feishu:
+            self._set_notice(
+                "已转为纯文本，粘贴到 Excel 会按行列拆分",
+                kind="success",
+            )
+        elif automatic:
             self._set_notice("已替换剪贴板，可以直接到飞书 / 微信粘贴", kind="success")
         else:
             self._set_notice("转换完成，剪贴板里已经是纯文本", kind="success")
@@ -1673,7 +1724,7 @@ class ToolBoxApp:
             payload = self.service.read_now()
         except ClipboardError:
             return
-        if detect_excel_source(payload):
+        if detect_excel_source(payload) or detect_feishu_bitable_source(payload):
             self._handle_payload(payload, automatic=True)
 
     def _convert_current_on_start(self) -> None:
@@ -1714,7 +1765,7 @@ class ToolBoxApp:
         except tk.TclError:
             pass
 
-        width, height = 590, 500
+        width, height = 590, 560
         self.root.update_idletasks()
         x = self.root.winfo_rootx() + (self.root.winfo_width() - width) // 2
         y = self.root.winfo_rooty() + (self.root.winfo_height() - height) // 2
@@ -1732,7 +1783,7 @@ class ToolBoxApp:
         ).pack(fill="x")
         tk.Label(
             body,
-            text="三步开始，粘贴时保持纯文本。",
+            text="三步开始，把复制内容整理成纯文本。",
             bg=CARD,
             fg=MUTED,
             font=self._font(9),
@@ -1741,8 +1792,8 @@ class ToolBoxApp:
 
         steps = [
             ("1", "勾选「启用自动格式化」", "工具会在后台监听剪贴板，最小化窗口也能继续工作。"),
-            ("2", "在 Excel 中选中单元格并 Ctrl+C", "检测到 Excel 表格后，剪贴板里的图片、HTML 和富文本格式会被替换成纯文本。"),
-            ("3", "到飞书 / 微信按 Ctrl+V", "看到「已替换剪贴板」提示后再粘贴，得到的就是文字，不会再变成截图。"),
+            ("2", "在 Excel 或飞书多维表中复制单元格", "Excel 与飞书多维表复制后，剪贴板中的图片、HTML 等格式都会被替换成纯文本。"),
+            ("3", "粘贴到聊天或 Excel", "粘到飞书 / 微信不会变成图片；粘到 Excel 时，飞书多维表内容会按行列拆分。"),
         ]
         for number, title, detail in steps:
             row = tk.Frame(body, bg=CARD)
@@ -1799,6 +1850,30 @@ class ToolBoxApp:
             wraplength=525,
         ).pack(fill="x", pady=(3, 12))
 
+        tk.Label(
+            body,
+            text="飞书多维表粘贴到 Excel 还是挤在一起？",
+            bg=CARD,
+            fg=TEXT,
+            font=self._font(9, "bold"),
+            anchor="w",
+        ).pack(fill="x")
+        tk.Label(
+            body,
+            text=(
+                "先确认复制飞书多维表后出现了绿色提示。工具会把飞书内容转成"
+                "制表符纯文本，Excel 随后按换行拆行、按制表符拆列；"
+                "多个飞书单元格之间的空行会自动去掉。"
+                "「列分隔方式」只影响 Excel 复制到聊天，不会改变飞书到 Excel 的结果。"
+            ),
+            bg=CARD,
+            fg=MUTED,
+            font=self._font(8),
+            justify="left",
+            anchor="w",
+            wraplength=525,
+        ).pack(fill="x", pady=(3, 12))
+
         close = HoverButton(
             body,
             "知道了",
@@ -1821,11 +1896,14 @@ class ToolBoxApp:
         if self._closing:
             return
         self._closing = True
-        if self._poll_job:
-            try:
-                self.root.after_cancel(self._poll_job)
-            except tk.TclError:
-                pass
+        for attribute in ("_poll_job", "_notice_job", "_convert_job"):
+            job = getattr(self, attribute, None)
+            if job:
+                try:
+                    self.root.after_cancel(job)
+                except tk.TclError:
+                    pass
+                setattr(self, attribute, None)
         if self.toast:
             self.toast.close()
         self._save_settings()

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Feishu questions",
+    "description": "After import, configure a Feishu self-built app bot, long-connection card callback, lark-cli authorization, and the local bridge. Then ask through interactive cards and receive button or text replies."
+  }
+}

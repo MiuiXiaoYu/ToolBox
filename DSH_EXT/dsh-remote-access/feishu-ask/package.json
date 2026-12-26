@@ -1,0 +1,38 @@
+{
+  "name": "@local/dsh-feishu-ask",
+  "version": "0.1.2",
+  "description": "Ask the user through a Feishu interactive card. Requires Feishu bot, callback, lark-cli profile, and local bridge setup after import.",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "dsh": "^0.3.0-rc.5"
+  },
+  "main": "./index.js",
+  "exports": {
+    ".": "./index.js",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg",
+    "./package.json": "./package.json"
+  },
+  "icon": "./icon.svg",
+  "files": [
+    "index.js",
+    "src",
+    "cordis.patch.yml",
+    "locale",
+    "icon.svg",
+    "README.md",
+    "feishu-ask.cmd"
+  ],
+  "bin": {
+    "feishu-ask": "./src/cli.mjs"
+  },
+  "scripts": {
+    "test": "node --test tests/card.test.mjs tests/bridge.test.mjs"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}
