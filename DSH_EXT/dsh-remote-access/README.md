@@ -32,6 +32,7 @@ DSH 会话 / 本地项目
 - Bundle / 工具提供方：`@local/dsh-feishu-ask`
 - 工具名：`ask_feishu`
 - 插件行：`include:feishu-ask`
+- 插件详情页：**设置**标签页显示设置引导（由 `client.js` 注册到 `plugins.bundle.settings`）；**概述**标签页显示包内完整 README。
 
 当任务需要人类回答时，模型可调用 `ask_feishu`：
 
@@ -59,10 +60,10 @@ DSH 会话 / 本地项目
 
 已生成 npm tarball 插件包：
 
-- [local-dsh-feishu-ask-0.1.2.tgz](<D:\DSH_Workspace\ToolBox\DSH_EXT\dsh-remote-access\dist\local-dsh-feishu-ask-0.1.2.tgz>)（约 23 KB，包含插件入口、runtime、patch、中英文元数据、图标和内置的「导入后配置引导」）
+- [local-dsh-feishu-ask-0.1.4.tgz](<D:\DSH_Workspace\ToolBox\DSH_EXT\dsh-remote-access\dist\local-dsh-feishu-ask-0.1.4.tgz>)（约 26 KB，包含 Host 插件入口、客户端设置引导、runtime、patch、中英文元数据、图标和完整 README；适配 DSH `0.4.0-rc.2`）
 - [SHA256SUMS.txt](<D:\DSH_Workspace\ToolBox\DSH_EXT\dsh-remote-access\dist\SHA256SUMS.txt>)
 
-当前 `desktop` profile 已从该 tarball 重新安装并激活（不再是源码目录链接）；`ask_feishu` 工具已重新出现在工具列表中。插件包的 README、插件页中文/英文描述均提示导入后需要完成的配置，包内 README 提供可逐条勾选的配置清单、完整步骤和常见问题。插件包不包含飞书 App Secret、`config.json`、本地 token、日志或 `.local` 状态，这些运行时数据保存在 `%DSH_HOME%\feishu-ask\`。
+当前 `desktop` profile 已从该 tarball 重新安装并激活（不再是源码目录链接）；`ask_feishu` 工具已重新出现在工具列表中。插件详情页的中文/英文描述、README 和**设置**标签页都会提示导入后需要完成的配置：设置页提供五步配置清单与快捷命令，概述页提供完整步骤、权限和常见问题。插件包不包含飞书 App Secret、`config.json`、本地 token、日志或运行时状态，这些运行时数据保存在 `%DSH_HOME%\feishu-ask\`。
 
 安装到其他 profile 时，在插件管理页/`plugin_manager` 中使用 `install_bundle`，目标填该 `.tgz` 的绝对路径；目标机器需要自行完成飞书应用回调配置、lark-cli 档案授权及 `init`。重新打包可执行：
 
@@ -150,13 +151,15 @@ node .\feishu-ask\src\cli.mjs init --force --lark-profile feishu-ask
 
 ### 已验证
 
-2026-12-26 在当前机器上完成以下实际验证：
+2026-12-26 至 2026-12-31 在当前机器上完成以下实际验证：
 
 1. 飞书按钮回调：点击「继续」后，本地 `ask` 收到 `{"kind":"choice","value":"继续"}`。
 2. 手动输入：表单提交 `123456` 后，本地 `ask` 收到 `{"kind":"text","value":"123456"}`。
 3. DSH `ask_feishu` 工具：先停止桥接，再由 DSH 工具调用自动启动桥接并发送卡片；按钮回复成功作为工具结果返回当前会话。
 4. 三次交互后，已回复卡片更新成功（`cardUpdateFailures: 0`）。
-5. 打包为 tarball 并从该包重新安装到 `desktop` profile 后，插件状态为 `active`，工具从安装副本成功返回 `{"kind":"choice","value":"确认"}`；运行时状态已迁出包目录，位于 `C:\Users\A\.dsh\feishu-ask\`。`0.1.2` 在此基础上升级了导入后配置引导与中英文描述。
+5. 打包为 tarball 并从该包重新安装到 `desktop` profile 后，插件状态为 `active`，工具从安装副本成功返回 `{"kind":"choice","value":"确认"}`；运行时状态已迁出包目录，位于 `C:\Users\A\.dsh\feishu-ask\`。`0.1.2` 增加了导入后配置引导与中英文描述。
+6. DSH 升级到 `0.4.0-rc.2` 后，`0.1.2` 因 `engines.dsh: ^0.3.0-rc.5` 被插件页判为不兼容。`0.1.3` 按当前运行版本更新为 `engines.dsh: ^0.4.0-rc.2`，并重新打包验证。
+7. 修复 DSH 0.4 插件详情页「设置」标签为空的问题：`0.1.4` 增加 `client.js`，向 `plugins.bundle.settings` 注册 `feishu-ask-setup`。运行时插槽确认注册为 `active`，组件逻辑覆盖中英文 19 个键；升级后再次通过 `ask_feishu` 实发卡片并收到「已看到」。同时修正了自动启动桥接的工作目录，避免后续升级安装目录被 Windows 锁定。
 
 ### 当前限制
 
@@ -165,6 +168,7 @@ node .\feishu-ask\src\cli.mjs init --force --lark-profile feishu-ask
 - 不支持多选按钮、附件、富文本答案或用户发送普通文本消息作为回答；手动输入是卡片内的多行文本框，最多 1,000 字符。
 - 桥接进程退出/主机重启后，内存中的待回答问题不会恢复；用户要重新发起。首次使用会自动拉起桥接，开机自启尚未配置。
 - `lark-cli` 的默认档案和原 Feishu 插件账号未变更；本桥接使用独立 `feishu-ask` 档案。
+- 插件设置页目前是不可编辑的配置引导；要调整默认超时、是否允许手动输入或来源标签，可修改 profile patch 中该插件行的 `config`。
 
 ### 代码与测试
 
@@ -173,7 +177,8 @@ cd .\feishu-ask
 npm test
 ```
 
-- [index.js](feishu-ask/index.js)：DSH Host-only 插件与 `ask_feishu` 工具。
+- [index.js](feishu-ask/index.js)：DSH Host 插件与 `ask_feishu` 工具。
+- [client.js](feishu-ask/client.js)：浏览器端设置引导，注册到插件详情页的 `plugins.bundle.settings` slot。
 - [src/bridge.mjs](feishu-ask/src/bridge.mjs)：单消费者事件循环、待回答状态、超时/取消、卡片更新。
 - [src/card.mjs](feishu-ask/src/card.mjs)：卡片 2.0 构建、回调解释、输入校验。
 - [src/server.mjs](feishu-ask/src/server.mjs) / [src/client.mjs](feishu-ask/src/client.mjs)：仅本机 HTTP 桥接与按需启动。

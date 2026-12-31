@@ -1,15 +1,16 @@
 {
   "name": "@local/dsh-feishu-ask",
-  "version": "0.1.2",
+  "version": "0.1.4",
   "description": "Ask the user through a Feishu interactive card. Requires Feishu bot, callback, lark-cli profile, and local bridge setup after import.",
   "private": true,
   "type": "module",
   "engines": {
-    "dsh": "^0.3.0-rc.5"
+    "dsh": "^0.4.0-rc.2"
   },
   "main": "./index.js",
   "exports": {
     ".": "./index.js",
+    "./client": "./client.js",
     "./locale/*.json": "./locale/*.json",
     "./icon": "./icon.svg",
     "./package.json": "./package.json"
@@ -17,6 +18,7 @@
   "icon": "./icon.svg",
   "files": [
     "index.js",
+    "client.js",
     "src",
     "cordis.patch.yml",
     "locale",
@@ -33,6 +35,13 @@
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-plugin-manager"
+      ]
     }
   }
 }

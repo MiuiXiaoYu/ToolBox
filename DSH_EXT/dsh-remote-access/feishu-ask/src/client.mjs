@@ -1,7 +1,7 @@
 import fs from 'node:fs'
 import { spawn } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { API_VERSION, PACKAGE_ROOT, SERVICE_NAME, configPath, readConfig, readLogTail, runDir } from './config.mjs'
+import { API_VERSION, SERVICE_NAME, configPath, readConfig, readLogTail, runDir } from './config.mjs'
 import { FeishuAskError } from './errors.mjs'
 
 const CLI_ENTRY = fileURLToPath(new URL('./cli.mjs', import.meta.url))
@@ -42,7 +42,9 @@ export async function ensureServer({ config = readConfig(), startupTimeoutMs = 1
   const env = { ...process.env, FEISHU_ASK_STATE_DIR: process.env.FEISHU_ASK_STATE_DIR || '' }
   if (process.versions.electron) env.ELECTRON_RUN_AS_NODE = '1'
   const child = spawn(process.execPath, [CLI_ENTRY, 'serve'], {
-    cwd: PACKAGE_ROOT,
+    // Keep the background service out of the installed package directory so
+    // Windows does not lock that directory against later plugin upgrades.
+    cwd: runDir(),
     env,
     detached: true,
     windowsHide: true,
